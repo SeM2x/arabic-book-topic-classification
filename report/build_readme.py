@@ -267,6 +267,8 @@ Pages (also directly addressable via `?page=corpus`, `?page=results`, `?page=try
    category and decision scores/probabilities. Reported scores always come from cross-validation,
    never from this training-set refit.
 
+![Results dashboard screenshot](submission/screenshots/02_results_dashboard.png)
+
 The app reads only committed CSV/JSON/PNG artefacts and `app/model.joblib`; it needs no network.
 
 ## Method in brief
@@ -292,7 +294,8 @@ The app reads only committed CSV/JSON/PNG artefacts and `app/model.joblib`; it n
 - [`results/metrics.csv`](results/metrics.csv) · [`results/metrics_summary.csv`](results/metrics_summary.csv)
 - [`results/oov_summary.csv`](results/oov_summary.csv) · [`results/ablation_summary.csv`](results/ablation_summary.csv)
 - [`results/README.md`](results/README.md) · [`report/report.pdf`](report/report.pdf)
-- [`submission/email_draft.md`](submission/email_draft.md) · [`submission/final_checklist.md`](submission/final_checklist.md)
+- [`submission/email_draft.md`](submission/email_draft.md) · [`submission/final_checklist.md`](submission/final_checklist.md) · [`submission/VERIFICATION.md`](submission/VERIFICATION.md)
+- [`submission/screenshots/`](submission/screenshots/) — Corpus browser, Results dashboard and Try-a-text app screenshots
 
 ## Team roles and contributions
 
