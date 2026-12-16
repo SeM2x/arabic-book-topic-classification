@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -83,15 +84,15 @@ def main() -> int:
 
     rep_avg = summary.groupby("representation")["f1_macro_mean"].mean()
     model_avg = summary.groupby("model")["f1_macro_mean"].mean()
-    top_pairs = summary.sort_values(["f1_macro_mean", "accuracy_mean"], ascending=False).head(4)
-
-    top_lines = []
-    for i, (_, row) in enumerate(top_pairs.iterrows(), start=1):
-        top_lines.append(
-            f"{i}. **{REP_LABEL[row['representation']]} + {MODEL_LABEL[row['model']]}** — "
-            f"macro-F1 {row['f1_macro_mean']:.3f} ± {row['f1_macro_std']:.3f}, "
-            f"accuracy {row['accuracy_mean']:.3f} ± {row['accuracy_std']:.3f}"
-        )
+    top_f1 = float(summary["f1_macro_mean"].max())
+    n_tied_top = int(np.isclose(summary["f1_macro_mean"], top_f1).sum())
+    best_row = summary[(summary["representation"] == best_rep) & (summary["model"] == best_model)].iloc[0]
+    tie_summary = (
+        f"{n_tied_top} of the 20 pairs reach the maximum mean macro-F1 of {top_f1:.3f}; "
+        f"the designated best pipeline (**{REP_LABEL[best_rep]} + {MODEL_LABEL[best_model]}**) "
+        f"has the highest mean accuracy and the lowest mean fit time among them "
+        f"({best_row['fit_seconds_mean']:.1f} s per fold)."
+    )
 
     readme = f"""# Arabic Book Topic Classification
 
@@ -116,16 +117,13 @@ Repository: **<{REPO_URL}>**
   (100 metric rows; 1,220 out-of-fold predictions).
 - **Best pair:** **{REP_LABEL[best_rep]} + {MODEL_LABEL[best_model]}** at
   **macro-F1 {best_f1:.3f} ± {best_f1_std:.3f}** and accuracy **{best_acc:.3f} ± {best_acc_std:.3f}**.
+  {tie_summary}
 - **Majority baseline:** accuracy {dummy['accuracy'].mean():.3f}, macro-F1 {dummy['f1_macro'].mean():.3f}.
 - **OOV diagnostics:** exact-word OOV is {100 * canon_oov:.1f}% after canonical normalisation
   (raw surface forms {100 * raw_oov:.1f}%; letter-normalised {100 * norm_oov:.1f}%). AOH-TF-IDF's character
   n-grams raise feature coverage to **{100 * coverage['hybrid_oov']:.1f}%** versus {100 * coverage['bow']:.1f}%
   for BoW and {100 * coverage['tfidf']:.1f}% for word TF-IDF.
 - **Ablation (mean macro-F1 over classifiers):** {abl_text}.
-
-Top pairs:
-
-{chr(10).join(top_lines)}
 
 ### Mean macro-F1 matrix (5-fold mean)
 

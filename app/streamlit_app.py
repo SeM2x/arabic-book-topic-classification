@@ -46,6 +46,19 @@ MODEL_LABELS = {
     "knn": "KNN (cosine)",
     "logistic_regression": "Logistic Regression",
 }
+REP_SHORT = {
+    "bow": "BoW",
+    "tfidf": "TF-IDF",
+    "word2vec": "Word2Vec",
+    "hybrid_oov": "AOH-TF-IDF",
+}
+MODEL_SHORT = {
+    "svm": "SVM",
+    "decision_tree": "Decision Tree",
+    "random_forest": "Random Forest",
+    "knn": "KNN",
+    "logistic_regression": "Logistic Regression",
+}
 THEME_DISPLAY = {"politics": "Politics", "business": "Business Administration"}
 THEME_AR = {"politics": "سياسة", "business": "إدارة أعمال"}
 
@@ -78,6 +91,7 @@ st.markdown(
         box-shadow: 0 2px 8px rgba(20, 33, 61, 0.04);
     }
     div[data-testid="stMetric"] label { color: #5c677d; }
+    div[data-testid="stMetricValue"] { font-size: 1.65rem; }
     .hero {
         background: linear-gradient(120deg, #14213d 0%, #1f4e79 60%, #2a6f97 100%);
         color: #ffffff;
@@ -265,12 +279,12 @@ def corpus_page():
             unsafe_allow_html=True,
         )
         summary = (
-            meta.groupby(["theme", "theme_ar"], as_index=False)
-            .agg(Books=("book_id", "count"), Words=("word_count", "sum"), Median_words=("word_count", "median"), Arabic_ratio=("arabic_char_ratio", "mean"))
+            meta.groupby("theme", as_index=False)
+            .agg(Books=("book_id", "count"), Words=("word_count", "sum"), Arabic_ratio=("arabic_char_ratio", "mean"))
         )
+        summary.columns = ["Category", "Books", "Words", "Arabic ratio"]
         summary["Words"] = summary["Words"].map(lambda x: f"{int(x):,}")
-        summary["Median_words"] = summary["Median_words"].map(lambda x: f"{x:,.0f}")
-        summary["Arabic_ratio"] = summary["Arabic_ratio"].map(lambda x: f"{x:.3f}")
+        summary["Arabic ratio"] = summary["Arabic ratio"].map(lambda x: f"{x:.3f}")
         st.dataframe(summary, hide_index=True, width="stretch")
 
     st.divider()
@@ -370,14 +384,14 @@ def results_page():
         best = {"representation": best_row["representation"], "model": best_row["model"], "f1_macro_mean": float(best_row["f1_macro_mean"]), "f1_macro_std": float(best_row["f1_macro_std"]), "accuracy_mean": float(best_row["accuracy_mean"]), "accuracy_std": float(best_row["accuracy_std"])}
 
     c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Best representation", REP_LABELS.get(best["representation"], best["representation"]))
-    c2.metric("Best classifier", MODEL_LABELS.get(best["model"], best["model"]))
-    c3.metric("Best macro-F1", f"{best['f1_macro_mean']:.3f}", f"± {best['f1_macro_std']:.3f} std")
-    c4.metric("Best accuracy", f"{best['accuracy_mean']:.3f}", f"± {best['accuracy_std']:.3f} std")
+    c1.metric("Best representation", REP_SHORT.get(best["representation"], best["representation"]))
+    c2.metric("Best classifier", MODEL_SHORT.get(best["model"], best["model"]))
+    c3.metric("Best macro-F1", f"{best['f1_macro_mean']:.3f}")
+    c4.metric("Best accuracy", f"{best['accuracy_mean']:.3f}")
     if dummy is not None and not dummy.empty:
-        c5.metric("Majority baseline", f"{dummy['f1_macro'].mean():.3f}", "macro-F1")
+        c5.metric("Majority baseline", f"{dummy['f1_macro'].mean():.3f}")
     else:
-        c5.metric("Majority baseline", "≈ 0.333", "macro-F1 (2 classes)")
+        c5.metric("Majority baseline", "≈ 0.333")
 
     tab_overview, tab_detailed = st.tabs(["Overview", "All metrics & error analysis"])
     with tab_overview:
@@ -392,20 +406,27 @@ def results_page():
             st.caption("Rows: text representation. Columns: classifier. Cells: mean macro-F1 over 5 folds; darker is better.")
         with right:
             st.subheader("What the table says")
-            ranking = summary.sort_values("f1_macro_mean", ascending=False).reset_index(drop=True)
-            top3 = ranking.head(3)
-            lines = []
-            for _, row in top3.iterrows():
-                lines.append(
-                    f"- **{REP_LABELS.get(row['representation'], row['representation'])} + {MODEL_LABELS.get(row['model'], row['model'])}** — "
-                    f"macro-F1 {row['f1_macro_mean']:.3f} ± {row['f1_macro_std']:.3f}, accuracy {row['accuracy_mean']:.3f}"
-                )
+            best_row = summary[(summary["representation"] == best["representation"]) & (summary["model"] == best["model"])].iloc[0]
+            lowest_row = summary.sort_values(["f1_macro_mean", "accuracy_mean"], ascending=True).iloc[0]
+            top_f1 = float(summary["f1_macro_mean"].max())
+            n_tied = int(np.isclose(summary["f1_macro_mean"], top_f1).sum())
+            lines = [
+                f"- **Best pair: {REP_LABELS.get(best['representation'], best['representation'])} + "
+                f"{MODEL_LABELS.get(best['model'], best['model'])}** — macro-F1 {best_row['f1_macro_mean']:.3f} ± "
+                f"{best_row['f1_macro_std']:.3f}, accuracy {best_row['accuracy_mean']:.3f}.",
+                f"- **{n_tied} of 20 pairs** reach the maximum mean macro-F1 of {top_f1:.3f}; ties are broken by mean accuracy and then fit time.",
+                f"- **Lowest cell:** {REP_LABELS.get(lowest_row['representation'], lowest_row['representation'])} + "
+                f"{MODEL_LABELS.get(lowest_row['model'], lowest_row['model'])} — macro-F1 {lowest_row['f1_macro_mean']:.3f}.",
+            ]
             st.markdown("\n".join(lines))
 
             rep_means = summary.groupby("representation")["f1_macro_mean"].mean().sort_values(ascending=False)
             st.markdown("**Mean macro-F1 by representation (averaged over classifiers)**")
             st.dataframe(
-                pd.DataFrame({"Representation": [REP_LABELS.get(r, r) for r in rep_means.index], "Mean macro-F1": [round(v, 3) for v in rep_means.values]}),
+                pd.DataFrame({
+                    "Representation": [REP_LABELS.get(r, r) for r in rep_means.index],
+                    "Mean macro-F1": [f"{v:.3f}" for v in rep_means.values],
+                }),
                 hide_index=True,
                 width="stretch",
             )
@@ -586,7 +607,10 @@ def try_text_page():
         with right:
             if scores is not None and len(scores) == len(class_labels):
                 order = np.argsort(scores)
-                display_names = [bundle["display_labels"].get(class_labels[i], class_labels[i]).replace(" (", "\n(") for i in order]
+                display_names = [
+                    bundle["display_labels"].get(class_labels[i], class_labels[i]).split(" (")[0]
+                    for i in order
+                ]
                 fig, ax = plt.subplots(figsize=(6.4, 2.7))
                 colors = ["#2a6f97" if class_labels[i] == pred else "#c9d6df" for i in order]
                 ax.barh(display_names, scores[order], color=colors)

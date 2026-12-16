@@ -1,0 +1,11 @@
+{
+  "representation": "tfidf",
+  "model": "knn",
+  "f1_macro_mean": 1.0,
+  "f1_macro_std": 0.0,
+  "accuracy_mean": 1.0,
+  "accuracy_std": 0.0,
+  "precision_macro_mean": 1.0,
+  "recall_macro_mean": 1.0,
+  "n_folds": 5
+}

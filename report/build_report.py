@@ -19,6 +19,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+import numpy as np
 import pandas as pd
 import yaml
 from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
@@ -228,12 +229,11 @@ def main() -> int:
         if len(title) > 95:
             title = title[:92] + "…"
         error_items.append(
-            f"<li><span class='ar' dir='rtl' lang='ar'>{esc(title)}</span> "
-            f"(ID {esc(row['book_id'])}, {esc(row.get('author', ''))}; {int(row.get('word_count', 0)):,} words) — "
-            f"true <b>{esc(THEME_LABEL.get(row['y_true'], row['y_true']))}</b>, "
-            f"predicted <b>{esc(THEME_LABEL.get(row['y_pred'], row['y_pred']))}</b> "
-            f"({esc(REP_LABEL.get(best_rep if worst_rep == best_rep else worst_rep, worst_rep))} + "
-            f"{esc(MODEL_LABEL.get(best_model if worst_model == best_model else worst_model, worst_model))}).</li>"
+            f"<div class='err-item'><div class='err-title' dir='rtl' lang='ar'>{esc(title)}</div>"
+            f"<div class='err-meta'>Book {esc(row['book_id'])} · {int(row.get('word_count', 0)):,} words · "
+            f"true <b>{esc(THEME_LABEL.get(row['y_true'], row['y_true']))}</b> → predicted "
+            f"<b>{esc(THEME_LABEL.get(row['y_pred'], row['y_pred']))}</b> · "
+            f"model: {esc(REP_LABEL.get(worst_rep, worst_rep))} + {esc(MODEL_LABEL.get(worst_model, worst_model))}</div></div>"
         )
 
     # Best confusion matrix.
@@ -360,6 +360,24 @@ def main() -> int:
             f"<b>{avg_delta:+.3f}</b> macro-F1 (higher in {hybrid_wins}, tied in {hybrid_ties}, lower in {hybrid_losses} cells)."
         )
 
+    if avg_delta > 0.001:
+        hybrid_outcome_sentence = (
+            "The method meets the no-BERT and Arabic-adaptation criteria, and its practical accuracy "
+            "advantage over word TF-IDF is positive on average in this setting."
+        )
+    elif abs(avg_delta) <= 0.001:
+        hybrid_outcome_sentence = (
+            "The method meets the no-BERT and Arabic-adaptation criteria; on this saturated two-theme "
+            "task its classification accuracy is essentially equal to word TF-IDF, while its measurable "
+            "improvement is the higher OOV feature coverage."
+        )
+    else:
+        hybrid_outcome_sentence = (
+            "The method meets the no-BERT and Arabic-adaptation criteria; its accuracy advantage over "
+            "word TF-IDF is not established on this corpus, so its demonstrated benefit is the higher "
+            "OOV feature coverage rather than a uniform macro-F1 gain."
+        )
+
     if best_cm_errors == 0:
         cm_sentence = (
             f"The best pipeline classified all {best_total} held-out books correctly "
@@ -381,7 +399,14 @@ def main() -> int:
                 f"The best pipeline made no out-of-fold errors; the largest error count belonged to "
                 f"{esc(REP_LABEL.get(worst_rep, worst_rep))} + {esc(MODEL_LABEL.get(worst_model, worst_model))}. Examples:"
             )
-        error_block = f"<p>{error_intro}</p><ul class='errors'>{''.join(error_items)}</ul>"
+        error_block = f"<p>{error_intro}</p><div class='errors'>{''.join(error_items)}</div>"
+    non_dt_avg = summary[summary["model"] != "decision_tree"].groupby("representation")["f1_macro_mean"].mean()
+    non_dt_sentence = (
+        f"Restricted to the four classifiers other than the single decision tree, AOH-TF-IDF averages "
+        f"{non_dt_avg.get('hybrid_oov', float('nan')):.3f} macro-F1 versus "
+        f"{non_dt_avg.get('tfidf', float('nan')):.3f} for word TF-IDF and "
+        f"{non_dt_avg.get('bow', float('nan')):.3f} for BoW."
+    )
 
     # Figures as HTML.
     html_doc = f"""<!DOCTYPE html>
@@ -439,6 +464,9 @@ code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.7pt; background
 .note {{ background: #fbf7ee; border: 0.7px solid #e8dcc0; padding: 0.4rem 0.55rem; margin: 0.35rem 0 0.55rem; font-size: 8.5pt; }}
 .two-col {{ display: table; width: 100%; table-layout: fixed; }}
 .two-col > div {{ display: table-cell; width: 50%; vertical-align: top; padding-right: 0.55rem; }}
+.two-col > div:last-child {{ padding-right: 0; padding-left: 0.55rem; }}
+.keep {{ break-inside: avoid; page-break-inside: avoid; }}
+.keep table {{ margin-bottom: 0.25rem; }}
 .kpi-row {{ display: table; width: 100%; table-layout: fixed; border-collapse: collapse; margin: 0.28rem 0 0.5rem; }}
 .kpi {{ display: table-cell; width: 25%; background: #f4f8fb; border: 0.6px solid #d5e3ee; padding: 0.32rem 0.42rem; text-align: center; }}
 .kpi .v {{ font-family: "Liberation Sans"; font-size: 12pt; font-weight: 700; color: #14213d; }}
@@ -446,7 +474,10 @@ code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.7pt; background
 .small {{ font-size: 8.3pt; color: #475569; }}
 .refs {{ font-size: 8.05pt; line-height: 1.32; }}
 .refs li {{ margin-bottom: 0.2rem; }}
-.errors li {{ margin-bottom: 0.22rem; }}
+.errors {{ margin: 0.28rem 0 0.1rem; }}
+.err-item {{ border-left: 2px solid #2a6f97; background: #f6f8fb; padding: 3.5px 7px 4px; margin: 0 0 4px; break-inside: avoid; }}
+.err-title {{ font-family: "Noto Naskh Arabic", "Noto Sans Arabic", serif; font-size: 9.5pt; line-height: 1.5; text-align: right; margin-bottom: 0.5px; }}
+.err-meta {{ font-family: "Liberation Sans"; font-size: 7.7pt; color: #475569; line-height: 1.3; }}
 .avoid-break {{ break-inside: avoid; }}
 .signature-line {{ border-bottom: 0.6px solid #64748b; height: 0.8rem; }}
 </style>
@@ -521,11 +552,13 @@ code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.7pt; background
 </ul>
 <p>Each block is L2-normalised separately and the two sparse matrices are concatenated with weights α = 0.5 and 1 − α = 0.5: <code>x = [α·x_word, (1−α)·x_char]</code>. The character n-gram idea is motivated by subword evidence for morphologically rich languages [11]. The representation uses only scikit-learn sparse matrix operations — no BERT, no contextual embedding, no pretrained neural model — so it trains on a laptop CPU and remains fully interpretable at the feature level. It is a legitimate new representation in the sense required by the brief: it combines known building blocks in an Arabic-specific way, introduces an explicit OOV/coverage evaluation, and is ablated against its two single-block variants (<code>word_only</code> and <code>char_only</code>). It is not claimed to be a new deep architecture. Its limitations are a larger feature space than word TF-IDF (up to 150,000 columns) and longer vectorisation time; both are measured in Section 6.</p>
 
+<div class="keep">
 <table>
   <thead><tr><th style="width:15%">Representation</th><th style="width:19%">Token view</th><th>Configuration (all fitted on the training fold only)</th></tr></thead>
   <tbody>{rep_rows_html}</tbody>
 </table>
 <div class="caption"><b>Table 3.</b> Representation configurations. The same preprocessing module (<code>src/preprocessing.py</code>) supplies the token views for all four methods.</div>
+</div>
 
 <h2>5. Experimental protocol</h2>
 <figure>
@@ -546,11 +579,13 @@ code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.7pt; background
 <h3>5.2 Classifiers and metrics</h3>
 <p>All classifiers are scikit-learn estimators with the fixed settings in Table 4. No hyperparameter is tuned on a test fold. We report the mean and standard deviation across the five folds for accuracy, macro precision, macro recall, macro-F1 and weighted F1. Macro precision/recall/F1 are the unweighted means of the per-class values; accuracy is overall correctness; weighted F1 weights classes by support. In addition to the confusion matrices, we measure OOV and coverage: the exact-word OOV rate is the share of canonical test tokens absent from the training word vocabulary, and feature coverage is the share of canonical test tokens that activate at least one feature in a representation (a word in the vocabulary or, for AOH-TF-IDF, any known character n-gram of that word).</p>
 
+<div class="keep">
 <table>
   <thead><tr><th style="width:26%">Classifier</th><th>Fixed configuration</th></tr></thead>
   <tbody>{''.join(classifier_rows_html)}</tbody>
 </table>
 <div class="caption"><b>Table 4.</b> The five classifier families from the reference paper and their fixed scikit-learn settings (seed 42 for stochastic components).</div>
+</div>
 
 <h3>5.3 Environment and reproducibility</h3>
 <p>Experiments ran on an Intel Core Ultra 5 125U machine (14 logical CPUs, 15 GiB RAM, no GPU) with Python 3.12.16, scikit-learn 1.10.0, gensim 4.4.0, pandas 3.1.2, NumPy 2.5.5, SciPy 1.18.1 and Streamlit 1.68.0. The corpus validator, tests, experiment runner, ablation, demo model and app are all runnable from the repository root with the commands below; the random seed is fixed and Word2Vec uses one worker for determinism. The test suite contains 25 tests covering preprocessing, OOV diagnostics, the four representation contracts, corpus loading, split integrity and the Streamlit pages.</p>
@@ -560,40 +595,53 @@ code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.7pt; background
 <h3>6.1 Main comparison</h3>
 <p>Table 5 reports all 20 representation–classifier pairs; Figure 3 shows the same macro-F1 values as a heatmap. The best pair is <b>{REP_LABEL[best_rep]} + {MODEL_LABEL[best_model]}</b> with mean macro-F1 <b>{best_f1:.3f} ± {best_f1_std:.3f}</b> (accuracy {best_acc:.3f} ± {best_acc_std:.3f}). {tie_text} The majority-class baseline has mean accuracy {dummy['accuracy'].mean():.3f} and macro-F1 {dummy['f1_macro'].mean():.3f}, so all four representations carry substantial topic signal. Averaged over classifiers, the representation order is {rep_ranking_text}; averaged over representations, the classifier order is {model_ranking_text}.</p>
 
-<table class="avoid-break">
+<div class="keep">
+<table>
   <thead><tr><th>Classifier</th><th class="num">Accuracy</th><th class="num">Macro-F1</th><th class="num">Macro-P</th><th class="num">Macro-R</th><th class="num">W-F1</th><th class="num">OOV</th><th class="num">Fit s</th></tr></thead>
   <tbody>{''.join(main_rows_html)}</tbody>
 </table>
 <div class="caption"><b>Table 5.</b> Main results: mean ± standard deviation across the same five stratified folds (seed 42). W-F1 = weighted F1; OOV = exact-word out-of-vocabulary rate of the test fold; Fit s = mean representation + classifier fit time per fold. The best mean macro-F1 row is bold. Accuracy and macro-F1 are reported in full in <code>results/metrics_summary.csv</code>.</div>
+</div>
 
 <figure>
   <img src="figures/metrics_heatmap.png" alt="Macro-F1 heatmap">
   <figcaption class="caption"><b>Figure 3.</b> Mean macro-F1 for the 4 × 5 matrix of representations (rows) and classifiers (columns) on the shared folds. Darker cells are better; every cell is a 5-fold mean.</figcaption>
 </figure>
 
+<div style="break-before: page;"></div>
 <h3>6.2 Confusion matrix and errors</h3>
-<p>{cm_sentence} Figure 4 shows the confusion matrix of the best pair summed over the five out-of-fold predictions. {error_block}</p>
-
-<figure style="width:62%; margin-left:auto; margin-right:auto;">
-  <img src="figures/confusion_matrix_best.png" alt="Confusion matrix of best pipeline">
-  <figcaption class="caption"><b>Figure 4.</b> Confusion matrix of the best pipeline ({REP_LABEL[best_rep]} + {MODEL_LABEL[best_model]}) over all {best_total} out-of-fold predictions. Rows are true categories and columns are predicted categories.</figcaption>
-</figure>
+<div class="two-col">
+  <div>
+    <p>{cm_sentence}</p>
+    {error_block}
+  </div>
+  <div>
+    <figure style="margin-top:0;">
+      <img src="figures/confusion_matrix_best.png" alt="Confusion matrix of best pipeline">
+      <figcaption class="caption"><b>Figure 4.</b> Confusion matrix of the best pipeline ({REP_LABEL[best_rep]} + {MODEL_LABEL[best_model]}) over all {best_total} out-of-fold predictions. Rows are true categories and columns are predicted categories.</figcaption>
+    </figure>
+  </div>
+</div>
 
 <h3>6.3 AOH-TF-IDF ablation and OOV diagnostics</h3>
-<p>Table 6 isolates the two blocks of AOH-TF-IDF on the same folds. Averaged over classifiers, macro-F1 is {abl_avg_text}. {hybrid_verdict} Per-classifier differences (hybrid minus word TF-IDF) are: {delta_detail}. The hybrid's mean fit time is {hybrid_time:.1f} s per fold versus {tfidf_time:.1f} s for word TF-IDF, so any accuracy benefit must be weighed against roughly {hybrid_time / max(tfidf_time, 1e-9):.1f}× longer vectorisation.</p>
+<p>Table 6 isolates the two blocks of AOH-TF-IDF on the same folds. Averaged over classifiers, macro-F1 is {abl_avg_text}. {hybrid_verdict} Per-classifier differences (hybrid minus word TF-IDF) are: {delta_detail}. {non_dt_sentence} The hybrid's mean fit time is {hybrid_time:.1f} s per fold versus {tfidf_time:.1f} s for word TF-IDF, so any accuracy benefit must be weighed against roughly {hybrid_time / max(tfidf_time, 1e-9):.1f}× longer vectorisation.</p>
 <p>Table 7 and Figure 5a show why the character block matters even when exact-word OOV is low. At the raw Arabic-letter level the OOV rate is {pct(raw_oov)}; letter-level normalisation reduces it to {pct(norm_oov)}, and clitic stripping to {pct(canon_oov)}. Because the corpus is large, exact-word OOV is only about {pct(canon_oov)}. Nevertheless, exact-word coverage is {pct(coverage.get('bow', float('nan')))} for BoW, {pct(coverage.get('tfidf', float('nan')))} for TF-IDF and {pct(coverage.get('word2vec', float('nan')))} for Word2Vec, whereas AOH-TF-IDF covers <b>{pct(coverage.get('hybrid_oov', float('nan')))}</b> of test tokens through its word or character features. Coverage is not accuracy: it only shows that a representation has a non-zero feature for almost every token, including OOV words that character n-grams can partly reconstruct.</p>
 
-<table class="avoid-break">
+<div class="keep">
+<table>
   <thead><tr><th>Configuration</th><th>Classifier</th><th class="num">Accuracy</th><th class="num">Macro-F1</th></tr></thead>
   <tbody>{''.join(abl_rows_html)}</tbody>
 </table>
 <div class="caption"><b>Table 6.</b> AOH-TF-IDF ablation on the same 5 folds: <code>word-only</code> uses the word 1–2-gram block alone, <code>char-only</code> the character 3–5-gram block alone, and <code>hybrid</code> concatenates both with α = 0.5. Mean ± standard deviation across folds.</div>
+</div>
 
-<table class="avoid-break">
+<div class="keep">
+<table>
   <thead><tr><th>Representation</th><th class="num">Exact-word OOV</th><th class="num">Feature coverage</th><th class="num">Word-side features</th><th class="num">Char-side features</th><th class="num">Active features</th></tr></thead>
   <tbody>{''.join(oov_rows_html)}</tbody>
 </table>
 <div class="caption"><b>Table 7.</b> OOV and coverage diagnostics (mean over the five folds). Across all representations the canonical exact-word OOV rate is {pct(canon_oov)} (raw surface forms: {pct(raw_oov)}; after letter normalisation: {pct(norm_oov)}). Word-side and char-side feature counts are the fitted vocabulary sizes; active features are representation columns with a non-zero value on the test fold.</div>
+</div>
 
 <figure>
   <div class="figrow">
@@ -605,11 +653,11 @@ code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.7pt; background
 
 <h2>7. Comparison and discussion</h2>
 <h3>7.1 Relation to the reference paper</h3>
-<p>The reference paper reports that SVM and logistic regression are the strongest and most stable classifiers, while RF, KNN and DT are more sensitive to the representation and dataset [1]. Our results are broadly consistent: the classifier ranking averaged over representations is {model_ranking_text}. Linear models (SVM, logistic regression) operate well on high-dimensional sparse features, while KNN with cosine distance and tree ensembles can be more brittle when 50,000-dimensional rows are averaged or split into trees. The comparison is not a replication of the paper's numbers: our corpus has {n_books} long Arabic books from two Safahat themes, not the paper's two benchmark datasets, and only five evaluation folds. The agreement is therefore qualitative — the same families are competitive and the representation choice interacts with the classifier.</p>
+<p>The reference paper reports that SVM and logistic regression are the strongest and most stable classifiers, while RF, KNN and DT are more sensitive to the representation and dataset [1]. Our results only partly reproduce that ranking: averaged over representations, the classifier order is {model_ranking_text}. SVM confirms the paper, but on this two-category book corpus random forest and KNN also reach the top, while logistic regression and the single decision tree trail. A likely explanation is the task's low difficulty: with {n_books} long books from two semantically distant categories, most classifiers find a near-perfect boundary, so top differences are within one or two folds. The comparison is not a replication of the paper's numbers: our corpus has {n_books} long Arabic books from two Safahat themes, not the paper's two benchmark datasets, and only five evaluation folds. The agreement is therefore qualitative — the same families are competitive and the representation choice interacts with the classifier.</p>
 <h3>7.2 Did AOH-TF-IDF deliver?</h3>
-<p>The assignment asks the fourth representation to be (i) an improvement over the article's approaches, (ii) robust to OOV, (iii) adapted to Arabic and (iv) free of BERT/contextual embeddings. The evidence is mixed but informative. {hybrid_verdict} The ablation averages are {abl_avg_text}. Feature coverage rises to {pct(coverage.get('hybrid_oov', float('nan')))} (Table 7), confirming that the character block reaches essentially every test token; the raw-to-canonical OOV drop from {pct(raw_oov)} to {pct(canon_oov)} also quantifies the benefit of Arabic normalisation and conservative clitic handling. However, a representation can cover a token without improving classification, and on this two-category, large-book corpus exact-word OOV is already small. With only 61 books, a one- or two-book difference in one fold is 1.6–3.3 percentage points of accuracy, so small macro-F1 differences are within fold noise. We therefore do not claim a statistically significant superiority; we report the exact per-model differences and the cost (≈{hybrid_time / max(tfidf_time, 1e-9):.1f}× fit time). The method meets the no-BERT and Arabic-adaptation criteria; its practical accuracy advantage over word TF-IDF is {('positive on average' if avg_delta > 0 else 'not established')} in this small two-theme setting.</p>
+<p>The assignment asks the fourth representation to be (i) an improvement over the article's approaches, (ii) robust to OOV, (iii) adapted to Arabic and (iv) free of BERT/contextual embeddings. The evidence is mixed but informative. {hybrid_verdict} {non_dt_sentence} The ablation averages are {abl_avg_text}. Feature coverage rises to {pct(coverage.get('hybrid_oov', float('nan')))} (Table 7), confirming that the character block reaches essentially every test token; the raw-to-canonical OOV drop from {pct(raw_oov)} to {pct(canon_oov)} also quantifies the benefit of Arabic normalisation and conservative clitic handling. However, a representation can cover a token without improving classification, and on this two-category, large-book corpus exact-word OOV is already small. With only 61 books, a one- or two-book difference in one fold is 1.6–3.3 percentage points of accuracy, so small macro-F1 differences are within fold noise. We therefore do not claim a statistically significant superiority; we report the exact per-model differences and the cost (≈{hybrid_time / max(tfidf_time, 1e-9):.1f}× fit time). {hybrid_outcome_sentence}</p>
 <h3>7.3 Error analysis and threats to validity</h3>
-<p>Errors are concentrated where the topic boundary is genuinely fuzzy: a book about political economy can look like business management, and a management book discussing regulation can look political. {error_block} These cases show why accuracy alone is insufficient for a balanced two-class problem and why a confusion matrix plus concrete titles is more useful for a critical analysis. The main threats to validity are: (a) a small corpus ({n_books} books; {n_politics}/{n_business} classes), so each test fold has only 12–13 books and variance across folds is substantial; (b) labels inherited from Hindawi's categories, which may mix genres and sub-themes; (c) fixed hyperparameters chosen a priori, not tuned with nested CV; (d) one data source and one language; (e) Word2Vec was trained on 3.8M tokens for 5 epochs for CPU feasibility, so a longer training schedule could change its ranking; (f) no significance test was performed across folds. The corpus is too small to support claims of state-of-the-art performance; it is large enough to demonstrate a rigorous, reproducible comparison.</p>
+<p>Errors are concentrated where the topic boundary is genuinely fuzzy: a book about political economy can look like business management, and a management book discussing regulation can look political. The misclassified titles listed in Section 6.2 illustrate this boundary ambiguity and show why accuracy alone is insufficient for a balanced two-class problem; a confusion matrix plus concrete titles is more useful for a critical analysis. The main threats to validity are: (a) a small corpus ({n_books} books; {n_politics}/{n_business} classes), so each test fold has only 12–13 books and variance across folds is substantial; (b) labels inherited from Hindawi's categories, which may mix genres and sub-themes; (c) fixed hyperparameters chosen a priori, not tuned with nested CV; (d) one data source and one language; (e) Word2Vec was trained on 3.8M tokens for 5 epochs for CPU feasibility, so a longer training schedule could change its ranking; (f) no significance test was performed across folds. The corpus is too small to support claims of state-of-the-art performance; it is large enough to demonstrate a rigorous, reproducible comparison.</p>
 <h3>7.4 Cost and practical implications</h3>
 <p>BoW and TF-IDF are cheap to fit (a few seconds to tens of seconds per fold on this machine), while AOH-TF-IDF spends about {hybrid_time:.0f} s per fold because of the 3–5-gram character matrix. Word2Vec spends {float(time_rep.get('word2vec', float('nan'))):.0f} s per fold and produces only 100 dense features per book; with 61 long books this representation is compact but loses exact lexical cues and is not sparse. For a production or library-scale catalogue, a sparse linear model such as SVM or logistic regression on TF-IDF is the best cost/benefit baseline; the hybrid is attractive when unseen morphological variants are expected or when the corpus is larger and domain-shifted, provided the vectorisation budget is acceptable. The Streamlit app makes the trade-off visible: the Corpus page shows every book and its provenance, while the Results page shows the full 20-cell table, confusion matrix, OOV/coverage and ablation panels.</p>
 
@@ -622,9 +670,9 @@ code {{ font-family: "DejaVu Sans Mono", monospace; font-size: 7.7pt; background
 <table>
   <thead><tr><th style="width:12%">Role</th><th style="width:24%">Corpus / themes</th><th style="width:21%">Representation / code</th><th style="width:22%">Experiments / results</th><th>App / report</th></tr></thead>
   <tbody>
-    <tr><td><b>Student 1</b></td><td>Business Administration (<span class="ar" dir="rtl" lang="ar">إدارة أعمال</span>, 27 books) + collection and validation scripts</td><td>BoW (word counts): <code>src/representations/bow.py</code></td><td>Corpus statistics and validation report; BoW 25-run evaluation</td><td>Corpus section, BoW subsection, report review</td></tr>
+    <tr><td><b>Student 1</b></td><td>Business Administration<br><span class="ar" dir="rtl" lang="ar">إدارة أعمال</span> · 27 books<br>collection and validation scripts</td><td>BoW (word counts): <code>src/representations/bow.py</code></td><td>Corpus statistics and validation report; BoW 25-run evaluation</td><td>Corpus section, BoW subsection, report review</td></tr>
     <tr><td><b>Student 2</b></td><td>Corpus harmonisation and metadata QA</td><td>Word TF-IDF: <code>src/representations/tfidf.py</code>; shared models and metrics: <code>src/models.py</code>, <code>src/evaluation.py</code></td><td>Prototype and full <code>experiments/run_all.py</code>; result tables</td><td>Protocol section, TF-IDF subsection, results check</td></tr>
-    <tr><td><b>Student 3</b></td><td>Politics (<span class="ar" dir="rtl" lang="ar">سياسة</span>, 34 books) + collection</td><td>Word2Vec: <code>src/representations/word2vec.py</code></td><td>Word2Vec fold training and OOV diagnostics; run-time comparison</td><td>Word2Vec subsection, Streamlit corpus browser, README</td></tr>
+    <tr><td><b>Student 3</b></td><td>Politics<br><span class="ar" dir="rtl" lang="ar">سياسة</span> · 34 books<br>collection</td><td>Word2Vec: <code>src/representations/word2vec.py</code></td><td>Word2Vec fold training and OOV diagnostics; run-time comparison</td><td>Word2Vec subsection, Streamlit corpus browser, README</td></tr>
     <tr><td><b>Student 4</b></td><td>Corpus quality gates and split integrity</td><td>AOH-TF-IDF: <code>src/representations/hybrid_oov.py</code>; OOV helper: <code>src/oov.py</code></td><td>Ablation <code>experiments/run_ablation.py</code>; heatmap, confusion matrix, OOV/ablation figures</td><td>AOH-TF-IDF subsection, results/discussion, results dashboard</td></tr>
     <tr><td colspan="5"><b>All roles:</b> agreed the fourth representation and evaluation protocol, reviewed the complete project and report, and checked that the repository reproduces from its README. Names and signatures: <span class="signature-line" style="display:inline-block;width:15%;"></span> <span class="signature-line" style="display:inline-block;width:15%;"></span> <span class="signature-line" style="display:inline-block;width:15%;"></span> <span class="signature-line" style="display:inline-block;width:15%;"></span></td></tr>
   </tbody>

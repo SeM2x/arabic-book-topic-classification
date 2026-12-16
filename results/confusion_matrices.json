@@ -1,0 +1,330 @@
+{
+  "bow": {
+    "svm": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "decision_tree": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          26,
+          1
+        ],
+        [
+          5,
+          29
+        ]
+      ]
+    },
+    "random_forest": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "knn": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    }
+  },
+  "tfidf": {
+    "svm": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "decision_tree": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          26,
+          1
+        ],
+        [
+          3,
+          31
+        ]
+      ]
+    },
+    "random_forest": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    "knn": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          1,
+          33
+        ]
+      ]
+    }
+  },
+  "word2vec": {
+    "svm": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    "decision_tree": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          25,
+          2
+        ],
+        [
+          1,
+          33
+        ]
+      ]
+    },
+    "random_forest": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "knn": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          25,
+          2
+        ],
+        [
+          3,
+          31
+        ]
+      ]
+    }
+  },
+  "hybrid_oov": {
+    "svm": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "decision_tree": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          24,
+          3
+        ],
+        [
+          5,
+          29
+        ]
+      ]
+    },
+    "random_forest": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "knn": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          0,
+          34
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "labels": [
+        "business",
+        "politics"
+      ],
+      "matrix": [
+        [
+          27,
+          0
+        ],
+        [
+          1,
+          33
+        ]
+      ]
+    }
+  }
+}
