@@ -1,0 +1,57 @@
+# Fixed experiment configuration. Every representation and model uses the same folds.
+seed: 42
+cv_folds: 5
+representations: [bow, tfidf, word2vec, hybrid_oov]
+models: [svm, decision_tree, random_forest, knn, logistic_regression]
+
+representation_params:
+  bow:
+    min_df: 2
+    max_features: 20000
+  tfidf:
+    min_df: 2
+    max_features: 50000
+    ngram_range: [1, 1]
+    sublinear_tf: true
+  word2vec:
+    vector_size: 100
+    window: 5
+    min_count: 2
+    # CBOW (sg=0) trains much faster than skip-gram on this 3.8M-token CPU corpus;
+    # single worker + fixed seed preserve reproducibility.
+    sg: 0
+    epochs: 5
+    chunk_tokens: 200
+  hybrid_oov:
+    alpha: 0.5
+    word_ngram: [1, 2]
+    char_ngram: [3, 5]
+    min_df: 2
+    max_features_word: 50000
+    max_features_char: 100000
+    mode: hybrid
+
+model_params:
+  svm:
+    C: 1.0
+    class_weight: balanced
+    max_iter: 5000
+  decision_tree:
+    min_samples_leaf: 2
+    class_weight: balanced
+  random_forest:
+    n_estimators: 300
+    class_weight: balanced
+  knn:
+    n_neighbors: 5
+    metric: cosine
+    weights: distance
+  logistic_regression:
+    C: 1.0
+    max_iter: 2000
+    class_weight: balanced
+
+ablation:
+  - word_only
+  - char_only
+  - hybrid

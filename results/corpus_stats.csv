@@ -1,0 +1,3 @@
+label,label_ar,display,books_ok,total_words,mean_words,median_words,min_words,max_words,total_chars,mean_arabic_ratio,excluded_conflict,excluded_short,excluded_duplicate,excluded_failed
+politics,سياسة,Politics,34,1960550,57663.2,49753.0,17748,156410,11767464,0.9211,0,0,0,0
+business,إدارة أعمال,Business Administration,27,1847474,68425.0,56701.0,23018,210642,11137521,0.8922,0,0,0,0

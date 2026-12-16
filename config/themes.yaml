@@ -1,0 +1,15 @@
+# Selected Safahat categories for this project component.
+# Labels are assigned from the category listing page from which a book is collected.
+themes:
+  politics:
+    ar: "سياسة"
+    display: "Politics"
+    owner: "Student 3"
+    category_url: "https://www.safahat.org/books/categories/politics/"
+    max_books: 34
+  business:
+    ar: "إدارة أعمال"
+    display: "Business Administration"
+    owner: "Student 1"
+    category_url: "https://www.safahat.org/books/categories/business/"
+    max_books: 27

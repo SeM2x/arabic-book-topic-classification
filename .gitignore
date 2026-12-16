@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env
+.DS_Store
+.pytest_cache/
+*.joblib
+!app/model.joblib
+data/raw/*
+!data/raw/.gitkeep
+data/interim/
+results/cache/
+results/cache_ablation/
+.uv-cache/
+# Course brief and internal planning notes are kept locally, not published.
+plan/
+Mini-projet NLP HPC (2026-2027).pdf
