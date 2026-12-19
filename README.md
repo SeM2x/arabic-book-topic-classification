@@ -133,7 +133,7 @@ python scripts/05_eda.py
 # 3. Run the 100-row experiment (checkpoints per representation × fold in results/cache/)
 python experiments/run_all.py --config config/experiment.yaml
 
-# 4. Run the AOH-TF-IDF ablation (reuses saved hybrid units; word_only/char_only cached too)
+# 4. Run the AOH-TF-IDF ablation (reuses saved hybrid units; word_only/char_only)
 python experiments/run_ablation.py --config config/experiment.yaml
 
 # 5. Refit the best pipeline on all 236 books for the interactive demo page
@@ -193,21 +193,6 @@ The app reads only committed CSV/JSON/PNG artefacts and `app/model.joblib`; it n
 - [`results/metrics.csv`](results/metrics.csv) · [`results/metrics_summary.csv`](results/metrics_summary.csv)
 - [`results/oov_summary.csv`](results/oov_summary.csv) · [`results/ablation_summary.csv`](results/ablation_summary.csv)
 - [`results/README.md`](results/README.md)
-
-## Team roles and contributions
-
-The project brief uses four role tracks. This repository covers the merged 8-theme
-corpus and implements all technical parts along those tracks:
-
-| Role | Corpus / themes | Representation / code | Experiments / app |
-|---|---|---|---|
-| Student 1 | Psychology (30 books), Detective Fiction (30 books) | BoW, from-scratch CSR counter (`bow.py`) | Corpus collection and validation; BoW representation |
-| Student 2 | History (33 books), Social Sciences (30 books) | Word TF-IDF (`tfidf.py`), book-level DF selection | TF-IDF representation; shared evaluation design |
-| Student 3 | Science (29 books), Economics (27 books) | Word2Vec (`word2vec.py`), OOV diagnostics | Word2Vec representation; runtime and coverage analysis |
-| Student 4 | Politics (30 books), Business Administration (27 books) | AOH-TF-IDF (`hybrid_oov.py`), OOV/coverage (`oov.py`) | Unified integration, experiments, ablation, app and README |
-
-All roles agreed the fourth representation, reviewed the protocol and checked the final
-repository.
 
 ## Limitations
 
