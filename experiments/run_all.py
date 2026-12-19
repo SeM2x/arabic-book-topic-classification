@@ -46,6 +46,7 @@ from src.data import (  # noqa: E402
     load_corpus,
     load_experiment_config,
     load_splits,
+    load_themes,
 )
 from src.evaluation import (  # noqa: E402
     METRIC_COLUMNS,
@@ -257,7 +258,11 @@ def aggregate_units(
         plot_metrics_heatmap(summary_df, fig_dir / "metrics_heatmap.png")
         plot_oov(oov_df, fig_dir / "oov.png")
         best_cm = confusion[best["representation"]][best["model"]]["matrix"]
-        class_labels = [{"business": "Business Admin.", "politics": "Politics"}.get(label, label) for label in labels_order]
+        themes = load_themes()
+        class_labels = [
+            (themes.get(label, {}).get("display", label) if isinstance(themes.get(label), dict) else label)
+            for label in labels_order
+        ]
         plot_confusion_matrix(
             best_cm,
             class_labels,

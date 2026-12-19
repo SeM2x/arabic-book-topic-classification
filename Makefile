@@ -1,6 +1,6 @@
 PYTHON ?= .venv/bin/python
 
-.PHONY: validate splits eda experiments ablation demo report test app all
+.PHONY: validate splits eda experiments ablation demo app all
 
 validate:
 	$(PYTHON) scripts/03_validate_corpus.py --corpus data/corpus --metadata data/metadata.csv
@@ -20,13 +20,7 @@ ablation:
 demo:
 	$(PYTHON) experiments/train_demo_model.py
 
-report:
-	$(PYTHON) report/build_report.py
-
-test:
-	$(PYTHON) -m pytest -q
-
 app:
 	$(PYTHON) -m streamlit run app/streamlit_app.py
 
-all: validate splits eda experiments ablation demo report test
+all: validate splits eda experiments ablation demo app

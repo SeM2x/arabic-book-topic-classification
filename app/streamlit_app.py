@@ -59,21 +59,45 @@ MODEL_SHORT = {
     "knn": "KNN",
     "logistic_regression": "Logistic Regression",
 }
-THEME_DISPLAY = {"politics": "Politics", "business": "Business Administration"}
-THEME_AR = {"politics": "سياسة", "business": "إدارة أعمال"}
+DEFAULT_THEME_ORDER: list[str] = []
+THEME_PALETTE = [
+    "#2a6f97", "#e09f3e", "#2a9d8f", "#9b5de5",
+    "#b23a48", "#3a86ff", "#8a5a44", "#588157",
+    "#d97706", "#64748b",
+]
 
-EXAMPLE_POLITICS = (
-    "تتناول هذه الدراسة السياسة الخارجية للدول الكبرى وتوازن القوى في النظام الدولي، "
-    "وتحليل العلاقات الدبلوماسية والتحالفات والمعاهدات الدولية. كما تناقش دور المؤسسات "
-    "السياسية والبرلمان والحكومات في صناعة القرار العام، وأثر الانتخابات والرأي العام "
-    "في الشرعية السياسية وحقوق المواطنين."
-)
-EXAMPLE_BUSINESS = (
-    "يركز هذا الكتاب على إدارة الأعمال والتخطيط الاستراتيجي في الشركات المعاصرة، "
-    "ويشرح بناء نموذج العمل وتنظيم الموارد البشرية والقيادة الإدارية واتخاذ القرارات. "
-    "كما يتناول إدارة المشاريع والميزانيات والتسويق وخدمة العملاء وقياس الأداء المالي "
-    "والمؤسسي لتحقيق الميزة التنافسية."
-)
+
+def _load_theme_config():
+    try:
+        from src.data import load_themes
+
+        themes = load_themes()
+    except Exception:  # noqa: BLE001 - app can still run from metadata labels
+        themes = {}
+    display: dict[str, str] = {}
+    arabic: dict[str, str] = {}
+    order: list[str] = []
+    for slug, info in (themes or {}).items():
+        slug = str(slug)
+        order.append(slug)
+        if isinstance(info, dict):
+            display[slug] = str(info.get("display", slug))
+            arabic[slug] = str(info.get("ar", ""))
+        else:
+            display[slug] = slug
+            arabic[slug] = ""
+    return display, arabic, order
+
+
+THEME_DISPLAY, THEME_AR, THEME_ORDER = _load_theme_config()
+THEME_COLORS = {slug: THEME_PALETTE[i % len(THEME_PALETTE)] for i, slug in enumerate(THEME_ORDER)}
+
+
+def _ordered_theme_slugs(labels) -> list[str]:
+    present = sorted({str(label) for label in labels if str(label)})
+    ordered = [slug for slug in THEME_ORDER if slug in present]
+    ordered.extend(slug for slug in present if slug not in ordered)
+    return ordered
 
 st.set_page_config(page_title="Arabic Book Topic Classifier", page_icon="📚", layout="wide")
 
@@ -192,8 +216,12 @@ def fmt_mean_std(row: pd.Series, metric: str) -> str:
 
 
 def count_chart(counts: pd.DataFrame):
-    fig, ax = plt.subplots(figsize=(7.4, 3.4))
-    colors = ["#2a6f97" if label == "Politics" else "#e09f3e" for label in counts["theme"]]
+    fig_width = max(7.4, 0.82 * len(counts) + 4.5)
+    fig, ax = plt.subplots(figsize=(fig_width, 3.4))
+    colors = [
+        THEME_COLORS.get(slug, THEME_PALETTE[i % len(THEME_PALETTE)])
+        for i, slug in enumerate(counts["label"])
+    ]
     bars = ax.bar(counts["theme"], counts["books"], color=colors, width=0.52)
     ax.axhline(25, color="#b23a48", linestyle="--", linewidth=1.4, label="Minimum required (25)")
     for bar, value in zip(bars, counts["books"]):
@@ -201,6 +229,10 @@ def count_chart(counts: pd.DataFrame):
     ax.set_ylabel("Valid books")
     ax.set_ylim(0, max(30, int(counts["books"].max()) + 6))
     ax.set_title("Valid books per category")
+    if len(counts) > 3:
+        ax.tick_params(axis="x", labelrotation=28)
+        for tick in ax.get_xticklabels():
+            tick.set_ha("right")
     ax.legend(loc="upper right", fontsize=8)
     ax.grid(axis="x", visible=False)
     fig.tight_layout()
@@ -209,8 +241,11 @@ def count_chart(counts: pd.DataFrame):
 
 def confusion_figure(matrix, labels, display_map):
     cm = np.asarray(matrix)
+    n = max(len(labels), 1)
     names = [display_map.get(label, label).replace(" Administration", " Admin.") for label in labels]
-    fig, ax = plt.subplots(figsize=(4.8, 4.0))
+    side = max(4.8, 0.52 * n + 3.2)
+    fig, ax = plt.subplots(figsize=(side, side * 0.88))
+    annot_size = 14 if n <= 4 else max(6, int(86 / n))
     sns.heatmap(
         cm,
         annot=True,
@@ -220,31 +255,38 @@ def confusion_figure(matrix, labels, display_map):
         xticklabels=names,
         yticklabels=names,
         linewidths=0.8,
-        annot_kws={"fontsize": 14},
+        annot_kws={"fontsize": annot_size},
         ax=ax,
     )
     ax.set_xlabel("Predicted label")
     ax.set_ylabel("True label")
+    if n > 3:
+        ax.tick_params(axis="x", labelrotation=35, labelsize=8)
+        ax.tick_params(axis="y", labelrotation=0, labelsize=8)
+        for tick in ax.get_xticklabels():
+            tick.set_ha("right")
     fig.tight_layout()
     return fig
 
 
 def corpus_page():
+    meta = load_metadata()
+    if meta.empty:
+        st.error("Corpus metadata was not found. Run scripts/01_collect.py, scripts/02_extract_text.py and scripts/03_validate_corpus.py first.")
+        return
+    ordered_slugs = _ordered_theme_slugs(meta["label"])
+    category_names = ", ".join(THEME_DISPLAY.get(slug, slug) for slug in ordered_slugs)
     st.markdown(
-        """
+        f"""
         <div class="hero">
           <h1>Arabic Book Corpus</h1>
-          <p>Explore cleaned Arabic books collected from <b>Safahat / Hindawi Foundation</b> for two categories:
-          Politics and Business Administration. Every book keeps its source URL and metadata; the text shown here
+          <p>Explore cleaned Arabic books collected from <b>Safahat / Hindawi Foundation</b> across {len(ordered_slugs)} categories:
+          {html.escape(category_names)}. Every book keeps its source URL and metadata; the text shown here
           is the natural Arabic text before NLP normalisation.</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
-    meta = load_metadata()
-    if meta.empty:
-        st.error("Corpus metadata was not found. Run scripts/01_collect.py, scripts/02_extract_text.py and scripts/03_validate_corpus.py first.")
-        return
 
     total_books = len(meta)
     total_words = int(meta["word_count"].sum())
@@ -257,10 +299,10 @@ def corpus_page():
     c4.metric("Mean words / book", f"{mean_words:,.0f}")
 
     left, right = st.columns([1.05, 1.0], gap="large")
-    counts = meta.groupby("theme", as_index=False).agg(books=("book_id", "nunique"))
-    order = [THEME_DISPLAY[label] for label in ["politics", "business"] if THEME_DISPLAY[label] in set(counts["theme"])]
-    counts["order"] = counts["theme"].map({name: i for i, name in enumerate(order)})
+    counts = meta.groupby(["label", "theme"], as_index=False).agg(books=("book_id", "nunique"))
+    counts["order"] = counts["label"].map({slug: i for i, slug in enumerate(ordered_slugs)})
     counts = counts.sort_values("order").drop(columns="order")
+    order = [THEME_DISPLAY.get(slug, slug) for slug in ordered_slugs]
     with left:
         st.pyplot(count_chart(counts), width="stretch")
     with right:
@@ -316,7 +358,7 @@ def corpus_page():
         filtered = filtered.sort_values(["theme", "title"])
 
     if filtered.empty:
-        st.info("No book matches these filters. Try clearing the search or selecting both categories.")
+        st.info("No book matches these filters. Try clearing the search or selecting more categories.")
         return
 
     m1, m2, m3 = st.columns(3)
@@ -367,7 +409,7 @@ def results_page():
         <div class="hero">
           <h1>Results Dashboard</h1>
           <p>Four text representations × five classifiers, evaluated on the <b>same five stratified folds</b>
-          (seed 42, book-level split). The headline metric is <b>macro-F1</b>, because both categories count equally.
+          (seed 42, book-level split). The headline metric is <b>macro-F1</b>, because every category counts equally.
           Every number on this page is read from the committed result files.</p>
         </div>
         """,
@@ -410,11 +452,12 @@ def results_page():
             lowest_row = summary.sort_values(["f1_macro_mean", "accuracy_mean"], ascending=True).iloc[0]
             top_f1 = float(summary["f1_macro_mean"].max())
             n_tied = int(np.isclose(summary["f1_macro_mean"], top_f1).sum())
+            n_pairs = len(summary)
             lines = [
                 f"- **Best pair: {REP_LABELS.get(best['representation'], best['representation'])} + "
                 f"{MODEL_LABELS.get(best['model'], best['model'])}** — macro-F1 {best_row['f1_macro_mean']:.3f} ± "
                 f"{best_row['f1_macro_std']:.3f}, accuracy {best_row['accuracy_mean']:.3f}.",
-                f"- **{n_tied} of 20 pairs** reach the maximum mean macro-F1 of {top_f1:.3f}; ties are broken by mean accuracy and then fit time.",
+                f"- **{n_tied} of {n_pairs} pairs** reach the maximum mean macro-F1 of {top_f1:.3f}; ties are broken by mean accuracy and then fit time.",
                 f"- **Lowest cell:** {REP_LABELS.get(lowest_row['representation'], lowest_row['representation'])} + "
                 f"{MODEL_LABELS.get(lowest_row['model'], lowest_row['model'])} — macro-F1 {lowest_row['f1_macro_mean']:.3f}.",
             ]
@@ -440,7 +483,7 @@ def results_page():
                     "See the ablation and OOV panels before drawing conclusions."
                 )
 
-        st.subheader("20 representation × classifier pairs")
+        st.subheader(f"{len(summary)} representation × classifier pairs")
         display = summary.copy()
         display["Representation"] = display["representation"].map(lambda x: REP_LABELS.get(x, x))
         display["Classifier"] = display["model"].map(lambda x: MODEL_LABELS.get(x, x))
@@ -517,12 +560,16 @@ def results_page():
 
 
 def try_text_page():
+    meta = load_metadata()
+    ordered_slugs = _ordered_theme_slugs(meta["label"]) if not meta.empty else list(THEME_ORDER)
+    example_labels = [THEME_DISPLAY.get(slug, slug) for slug in ordered_slugs]
     st.markdown(
-        """
+        f"""
         <div class="hero">
           <h1>Try the classifier</h1>
-          <p>A qualitative demo: paste an Arabic paragraph and see which of the two categories the best cross-validated
-          pipeline predicts. This model was trained on whole books, so very short or out-of-domain text may be unreliable.</p>
+          <p>A qualitative demo: paste an Arabic paragraph and see which category the best cross-validated
+          pipeline predicts ({len(ordered_slugs) or "the"} categories in the corpus). This model was trained on whole books,
+          so very short or out-of-domain text may be unreliable.</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -544,11 +591,16 @@ def try_text_page():
 
     if "demo_text" not in st.session_state:
         st.session_state.demo_text = ""
-    b1, b2, b3 = st.columns([1, 1, 2])
-    if b1.button("Load Politics example", width="stretch"):
-        st.session_state.demo_text = EXAMPLE_POLITICS
-    if b2.button("Load Business example", width="stretch"):
-        st.session_state.demo_text = EXAMPLE_BUSINESS
+    b1, b2, b3 = st.columns([1.4, 1, 1])
+    selected_example = None
+    with b1:
+        if example_labels:
+            selected_example = st.selectbox("Example category", example_labels, key="example_category")
+    if b2.button("Load example", width="stretch"):
+        if selected_example and not meta.empty:
+            slug = next((s for s in ordered_slugs if THEME_DISPLAY.get(s, s) == selected_example), ordered_slugs[0])
+            sample_row = meta[meta["label"] == slug].iloc[0]
+            st.session_state.demo_text = read_book_preview(str(sample_row["text_path"]), max_chars=900)
     if b3.button("Clear text", width="stretch"):
         st.session_state.demo_text = ""
 
@@ -643,7 +695,10 @@ def main():
         meta = load_metadata()
         if not meta.empty:
             st.markdown(f"**Corpus:** {len(meta)} books · {int(meta['word_count'].sum()):,} words")
-            st.markdown("**Categories:** Politics · Business Administration")
+            sidebar_categories = " · ".join(
+                THEME_DISPLAY.get(slug, slug) for slug in _ordered_theme_slugs(meta["label"])
+            )
+            st.markdown(f"**Categories:** {sidebar_categories}")
         st.markdown("**Source:** [Safahat / Hindawi Foundation](https://www.safahat.org/)")
         st.caption("Academic use only. All books are cited with their source page.")
 

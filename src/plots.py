@@ -27,10 +27,8 @@ MODEL_LABELS = {
     "knn": "KNN",
     "logistic_regression": "Logistic Regression",
 }
-THEME_LABELS = {
-    "politics": "Politics (سياسة)",
-    "business": "Business Admin. (إدارة أعمال)",
-}
+def _theme_palette(labels) -> list:
+    return list(sns.color_palette("tab10", n_colors=max(len(labels), 1)))
 
 sns.set_theme(style="whitegrid", context="talk")
 plt.rcParams.update(
@@ -57,15 +55,20 @@ def plot_corpus_counts(stats_df: pd.DataFrame, path: Path, display: dict | None 
     display = display or {}
     labels = [display.get(label, label) for label in stats_df["label"]]
     counts = stats_df["books_ok"].astype(int).values
-    fig, ax = plt.subplots(figsize=(7.2, 4.0))
-    colors = ["#2a6f97", "#e09f3e"]
-    bars = ax.bar(labels, counts, color=colors[: len(labels)], width=0.55)
+    width = max(7.2, 0.82 * len(labels) + 4.4)
+    fig, ax = plt.subplots(figsize=(width, 4.0))
+    colors = _theme_palette(labels)
+    bars = ax.bar(labels, counts, color=colors, width=0.55)
     ax.axhline(25, color="#b23a48", linestyle="--", linewidth=1.5, label="Minimum required (25)")
     ax.set_ylabel("Valid books")
     ax.set_title("Valid books per Safahat category")
     ax.set_ylim(0, max(counts) * 1.22 if len(counts) else 30)
     for bar, count in zip(bars, counts):
         ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.8, str(count), ha="center", va="bottom", fontweight="bold")
+    if len(labels) > 3:
+        ax.tick_params(axis="x", labelrotation=28)
+        for tick in ax.get_xticklabels():
+            tick.set_ha("right")
     ax.legend(loc="upper right")
     ax.grid(axis="x", visible=False)
     fig.tight_layout()
@@ -78,12 +81,18 @@ def plot_corpus_lengths(metadata: pd.DataFrame, path: Path, display: dict | None
     ok = metadata[metadata["extraction_status"] == "ok"].copy()
     ok["display"] = ok["label"].map(lambda x: display.get(x, x))
     order = [display.get(label, label) for label in _ordered(ok["label"], list(display))]
-    fig, ax = plt.subplots(figsize=(7.2, 4.0))
-    sns.boxplot(data=ok, x="display", y="word_count", order=order, hue="display", palette=["#2a6f97", "#e09f3e"], legend=False, width=0.45, ax=ax, fliersize=0)
+    width = max(7.2, 0.82 * len(order) + 4.4)
+    fig, ax = plt.subplots(figsize=(width, 4.0))
+    palette = dict(zip(order, _theme_palette(order)))
+    sns.boxplot(data=ok, x="display", y="word_count", order=order, hue="display", palette=palette, hue_order=order, legend=False, width=0.45, ax=ax, fliersize=0)
     sns.stripplot(data=ok, x="display", y="word_count", order=order, color="#1b1b1b", alpha=0.45, size=4, jitter=0.12, ax=ax)
     ax.set_xlabel("")
     ax.set_ylabel("Words per book")
     ax.set_title("Distribution of book lengths")
+    if len(order) > 3:
+        ax.tick_params(axis="x", labelrotation=28)
+        for tick in ax.get_xticklabels():
+            tick.set_ha("right")
     ax.grid(axis="x", visible=False)
     fig.tight_layout()
     fig.savefig(path, bbox_inches="tight")
@@ -119,7 +128,10 @@ def plot_metrics_heatmap(summary_df: pd.DataFrame, path: Path, value_col: str = 
 
 def plot_confusion_matrix(cm, class_labels, path: Path, title: str) -> None:
     cm = np.asarray(cm)
-    fig, ax = plt.subplots(figsize=(5.0, 4.2))
+    n = max(len(class_labels), 1)
+    side = max(4.6, 0.52 * n + 3.2)
+    fig, ax = plt.subplots(figsize=(side, side * 0.88))
+    annot_size = 14 if n <= 4 else max(6, int(86 / n))
     sns.heatmap(
         cm,
         annot=True,
@@ -129,12 +141,17 @@ def plot_confusion_matrix(cm, class_labels, path: Path, title: str) -> None:
         xticklabels=class_labels,
         yticklabels=class_labels,
         linewidths=0.8,
-        annot_kws={"fontsize": 14},
+        annot_kws={"fontsize": annot_size},
         ax=ax,
     )
     ax.set_xlabel("Predicted label")
     ax.set_ylabel("True label")
-    ax.set_title(title)
+    ax.set_title(title, fontsize=12 if n <= 4 else 10)
+    if n > 3:
+        ax.tick_params(axis="x", labelrotation=35, labelsize=8)
+        ax.tick_params(axis="y", labelrotation=0, labelsize=8)
+        for tick in ax.get_xticklabels():
+            tick.set_ha("right")
     fig.tight_layout()
     fig.savefig(path, bbox_inches="tight")
     plt.close(fig)

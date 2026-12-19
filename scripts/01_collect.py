@@ -115,6 +115,9 @@ def collect_listing(slug: str, category_url: str, raw_dir: Path, client: PoliteS
     ids: list[str] = []
     page = 1
     max_pages = 60
+    # The folder label (slug) and the Safahat category slug can differ,
+    # e.g. social_sciences -> /books/categories/social.sciences/.
+    url_slug = category_url.rstrip("/").split("/")[-1]
     while page <= max_pages:
         if page == 1:
             url = category_url if category_url.endswith("/") else category_url + "/"
@@ -138,7 +141,7 @@ def collect_listing(slug: str, category_url: str, raw_dir: Path, client: PoliteS
             break
         ids.extend(new_ids)
         has_next = any(
-            link.get("href") == f"/books/categories/{slug}/{page + 1}/"
+            link.get("href") == f"/books/categories/{url_slug}/{page + 1}/"
             for link in soup.find_all("a", href=True)
         )
         if not has_next:

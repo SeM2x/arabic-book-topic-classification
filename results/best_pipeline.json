@@ -1,11 +1,11 @@
 {
   "representation": "tfidf",
-  "model": "knn",
-  "f1_macro_mean": 1.0,
-  "f1_macro_std": 0.0,
-  "accuracy_mean": 1.0,
-  "accuracy_std": 0.0,
-  "precision_macro_mean": 1.0,
-  "recall_macro_mean": 1.0,
+  "model": "logistic_regression",
+  "f1_macro_mean": 0.7984346903096903,
+  "f1_macro_std": 0.040458787393112976,
+  "accuracy_mean": 0.8048758865248227,
+  "accuracy_std": 0.03902773873316533,
+  "precision_macro_mean": 0.8313095238095238,
+  "recall_macro_mean": 0.805952380952381,
   "n_folds": 5
 }

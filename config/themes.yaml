@@ -4,12 +4,48 @@ themes:
   politics:
     ar: "سياسة"
     display: "Politics"
-    owner: "Student 3"
+    owner: "Student 4"
     category_url: "https://www.safahat.org/books/categories/politics/"
     max_books: 34
   business:
     ar: "إدارة أعمال"
     display: "Business Administration"
-    owner: "Student 1"
+    owner: "Student 4"
     category_url: "https://www.safahat.org/books/categories/business/"
     max_books: 27
+  psychology:
+    ar: "علم نفس"
+    display: "Psychology"
+    owner: "Student 1"
+    category_url: "https://www.safahat.org/books/categories/psychology/"
+    max_books: 30
+  detective.fiction:
+    ar: "أدب بوليسي"
+    display: "Detective Fiction"
+    owner: "Student 1"
+    category_url: "https://www.safahat.org/books/categories/detective.fiction/"
+    max_books: 30
+  history:
+    ar: "تاريخ"
+    display: "History"
+    owner: "Student 2"
+    category_url: "https://www.safahat.org/books/categories/history/"
+    max_books: 35
+  social_sciences:
+    ar: "علوم اجتماعية"
+    display: "Social Sciences"
+    owner: "Student 2"
+    category_url: "https://www.safahat.org/books/categories/social.sciences/"
+    max_books: 35
+  science:
+    ar: "علوم"
+    display: "Science"
+    owner: "Student 3"
+    category_url: "https://www.safahat.org/books/categories/science/"
+    max_books: 30
+  economics:
+    ar: "اقتصاد"
+    display: "Economics"
+    owner: "Student 3"
+    category_url: "https://www.safahat.org/books/categories/economics/"
+    max_books: 30

@@ -22,7 +22,7 @@ import sys
 import unicodedata
 import warnings
 import zipfile
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -260,26 +260,59 @@ def main(argv=None) -> int:
             for old_file in directory.glob("*/*.txt"):
                 old_file.unlink()
 
-    rows = []
-    seen_hashes: dict[str, tuple[str, str]] = {}
+    # One row per unique book. A book can be listed under several selected
+    # category pages and can carry extra category tags; extra tags alone are
+    # not a conflict. Assign each book a single label: its only listed theme,
+    # or for multi-listed books the least-populated candidate theme (then
+    # config order) so every theme keeps enough unique books.
+    groups: dict[str, list[dict]] = defaultdict(list)
     for record in catalog:
         label = str(record.get("listed_label", ""))
-        book_id = str(record.get("book_id", ""))
-        if label not in selected:
+        if label in selected:
+            groups[str(record.get("book_id", ""))].append(record)
+
+    theme_order = {slug: idx for idx, slug in enumerate(themes)}
+
+    def usable(label: str, record: dict) -> bool:
+        epub_path = raw_dir / label / f"{record.get('book_id', '')}.epub"
+        return record.get("status") == "downloaded" and epub_path.exists() and epub_path.stat().st_size >= 1000
+
+    assigned: dict[str, str] = {}
+    label_counts: Counter = Counter()
+    for book_id, records in sorted(groups.items()):
+        labels = sorted({str(r.get("listed_label", "")) for r in records}, key=lambda s: theme_order.get(s, 999))
+        if len(labels) == 1:
+            assigned[book_id] = labels[0]
+            label_counts[labels[0]] += 1
+
+    for book_id, records in sorted(groups.items()):
+        if book_id in assigned:
             continue
+        labels = sorted({str(r.get("listed_label", "")) for r in records}, key=lambda s: theme_order.get(s, 999))
+        available = [lbl for lbl in labels if any(usable(lbl, r) for r in records if str(r.get("listed_label", "")) == lbl)]
+        candidates = available or labels
+        chosen = min(candidates, key=lambda lbl: (label_counts[lbl], theme_order.get(lbl, 999)))
+        assigned[book_id] = chosen
+        label_counts[chosen] += 1
+
+    rows = []
+    seen_hashes: dict[str, tuple[str, str]] = {}
+    ordered_books = sorted(groups.items(), key=lambda item: (assigned[item[0]], item[0]))
+    for book_id, records in ordered_books:
+        label = assigned[book_id]
+        all_labels = sorted(
+            {str(r.get("listed_label", "")) for r in records},
+            key=lambda s: theme_order.get(s, 999),
+        )
+        candidates = [r for r in records if str(r.get("listed_label", "")) == label]
+        record = next((r for r in candidates if usable(label, r)), candidates[0])
         row = metadata_row(record, label)
         tags = sorted(set(record.get("category_slugs", []) or []))
         tag_note = "category_tags=" + "|".join(tags) if tags else "category_tags="
         if record.get("site_word_count"):
             tag_note += f"; site_word_count={record['site_word_count']}"
-
-        # Conflict rule: a book tagged with both selected themes is excluded from both.
-        selected_tags = sorted(set(tags) & selected)
-        if len(selected_tags) > 1:
-            row["extraction_status"] = "conflict"
-            row["notes"] = f"Listed in multiple selected themes: {','.join(selected_tags)}; {tag_note}"
-            rows.append(row)
-            continue
+        if len(all_labels) > 1:
+            tag_note += f"; also_listed_in={'|'.join(all_labels)}"
 
         epub_path = raw_dir / label / f"{book_id}.epub"
         if record.get("status") != "downloaded" or not epub_path.exists() or epub_path.stat().st_size < 1000:
