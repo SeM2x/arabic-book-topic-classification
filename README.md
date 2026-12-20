@@ -9,8 +9,6 @@ Sabri et al. (2022), proposes a fourth Arabic OOV-aware representation (**AOH-TF
 evaluates all methods on identical folds, and serves the corpus and results through a web
 application.
 
-Repository: **<https://github.com/SeM2x/arabic-book-topic-classification>**
-
 ## Key results
 
 - **Corpus:** 236 validated Arabic books across 8 categories — Politics (30), Business Administration (27), Psychology (30), Detective Fiction (30), History (33), Social Sciences (30), Science (29), Economics (27) —
